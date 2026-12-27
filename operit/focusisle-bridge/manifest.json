@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "com.focusisle.bridge",
+  "version": "0.2.0",
+  "api_version": "1.0.0",
+  "main": "dist/main.js",
+  "display_name": {
+    "zh": "计时岛 Operit 桥",
+    "en": "FocusIsle Operit Bridge"
+  },
+  "description": {
+    "zh": "让 Operit 通过本机回环控制计时岛：配对、查询状态、开始倒计时、番茄钟或计划队列，暂停、继续、跳过和停止。不会向外部网络发送令牌。",
+    "en": "Lets Operit control FocusIsle over a loopback connection: pair, query, start countdowns, pomodoros or plan queues, pause, resume, skip and stop."
+  },
+  "author": "FocusIsle",
+  "enabled_by_default": true,
+  "subpackages": [
+    {
+      "id": "focus_isle",
+      "entry": "dist/packages/focus_isle.js"
+    }
+  ],
+  "resources": []
+}
