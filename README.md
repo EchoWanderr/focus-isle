@@ -4,7 +4,13 @@
 
 仓库地址：<https://github.com/EchoWanderr/focus-isle>（MIT 开源）
 
-> 当前交付是 **0.2.1 debug 签名侧载包**。自动化、Android 16 模拟器和若干真机专属边界见文末“验证结果与边界”。
+> 当前交付是 **0.2.2 debug 签名侧载包**。自动化、Android 16 模拟器和若干真机专属边界见文末“验证结果与边界”。
+
+## 0.2.2 新增（2026-12-29）
+
+- **锁屏大界面防误触**：移除锁屏页上的“结束计划 / 结束”按钮，避免把手机放进口袋或锁屏亮屏时误触结束计时。锁屏页现在只保留暂停 / 继续等核心控制，番茄钟的“跳过阶段”仍保留；结束计时请回到计时岛主界面，或使用通知栏上的“结束计划 / 停止”按钮（通知栏未改动）。
+- **移除锁屏底部提示小字**：删除锁屏页底部的“按电源键锁屏后仍可显示 · 不会自动解锁设备 · 计时中保持屏幕常亮”，空闲状态下的底部说明小字也一并移除；主按钮和内容区域随可用空间居中排布。
+- **Operit ToolPkg 版本同步**：工具包元数据版本更新为 0.2.2，10 个工具及其协议行为保持不变。
 
 ## 0.2.1 新增（2026-12-29）
 
@@ -28,7 +34,7 @@
 - **锁屏倒计时**：进行中常驻通知使用系统倒计时器，公开可见；通知进度条实时反映已计时比例；完成提醒使用独立的高优先级通知，可分别开关声音和振动。
 - **实时更新（尽力适配）**：Android 16+ 上请求把进行中通知提升为系统实时更新；只有系统实际提升时才视为成功，不在代码里写死或伪造厂商协议。
 - **顶部悬浮胶囊**：系统没有提升或用户选择始终显示时，在其他应用顶部显示自绘圆角胶囊；计划运行时显示“计划 x/y · 时间”。它使用普通悬浮窗，不申请无障碍。
-- **歌词式锁屏页**：“锁屏展示”或亮屏自动展示打开原创深色大屏计时页，使用 `showWhenLocked` 叠在系统锁屏之上显示，带当前句 / 下一句、进度条和控制按钮；支持计划队列进度与下一步名称，可显示本地背景，并遵循“计时中保持屏幕常亮”设置。
+- **歌词式锁屏页**：“锁屏展示”或亮屏自动展示打开原创深色大屏计时页，使用 `showWhenLocked` 叠在系统锁屏之上显示，带当前句 / 下一句、进度条和暂停 / 继续控制按钮；支持计划队列进度与下一步名称，可显示本地背景，并遵循“计时中保持屏幕常亮”设置。锁屏页不提供结束按钮，也没有底部说明小字；番茄钟保留“跳过阶段”。
 - **到点唤醒 Operit 工作流**：倒计时、番茄钟阶段或计划队列的每一格自然结束时，向官方 Operit 的 `WorkflowTaskerReceiver` 发送显式广播，携带事件字段。
 - **Operit 控制计时岛**：开启控制桥后，在 `127.0.0.1` 提供带配对令牌的本机 HTTP API；配套 ToolPkg 注册 **10 个** AI 工具。
 - **外观**：海洋蓝浅色 / 深色主题；可从本地相册选一张图片做背景。
@@ -45,7 +51,7 @@
 | --- | --- | --- |
 | ![计划完成](docs/screenshots/05-plan-completed.png) | ![通知栏](docs/screenshots/06-notification-plan.png) | ![顶部胶囊](docs/screenshots/07-top-capsule.png) |
 
-| 歌词式锁屏页（带背景图） | 本地图片背景（深色） | 设置：常亮 / 主题 / 背景 |
+| 歌词式锁屏页（仅暂停 / 继续） | 本地图片背景（深色） | 设置：常亮 / 主题 / 背景 |
 | --- | --- | --- |
 | ![锁屏页](docs/screenshots/08-lockscreen-plan.png) | ![背景图主界面](docs/screenshots/09-background-main.png) | ![设置](docs/screenshots/11-settings.png) |
 
@@ -53,25 +59,25 @@
 | --- | --- | --- | --- |
 | ![深色设置](docs/screenshots/10-background-settings.png) | ![Operit 联动](docs/screenshots/12-operit.png) | ![显示与权限](docs/screenshots/13-display.png) | ![自定义时长](docs/screenshots/02-custom-duration.png) |
 
-| 通知进度条动态更新 | 亮屏自动展示锁屏大界面（未解锁） | 锁屏自动展示与权限设置 |
+| 通知进度条动态更新 | 亮屏自动展示锁屏大界面（未解锁，无结束按钮） | 锁屏自动展示与权限设置 |
 | --- | --- | --- |
 | ![通知进度条](docs/screenshots/14-notification-progress.png) | ![自动展示锁屏大界面](docs/screenshots/15-lockscreen-auto.png) | ![锁屏设置](docs/screenshots/16-display-lockscreen.png) |
 
-截图来自 Android 16 模拟器，背景截图使用了自制的测试渐变图。`15-lockscreen-auto` 是计时运行中熄屏再亮屏后，应用在系统锁屏之上自动拉起的大界面（此时 `isKeyguardShowing=true`、`mKeyguardOccluded=true`）。Pixel / AOSP 的锁屏与国行 HyperOS 外观不同，实际系统界面以设备为准。
+截图来自 Android 16 模拟器，背景截图使用了自制的测试渐变图。`15-lockscreen-auto` 是 0.2.2 计时运行中熄屏再亮屏后，应用在系统锁屏之上自动拉起的大界面（此时 `isKeyguardShowing=true`、`mKeyguardOccluded=true`），已不显示结束按钮和底部小字。Pixel / AOSP 的锁屏与国行 HyperOS 外观不同，实际系统界面以设备为准。
 
 ## 安装
 
 交付物：
 
-- GitHub Release：<https://github.com/EchoWanderr/focus-isle/releases/tag/v0.2.1>
-- APK：Release 附件 `focus-isle-0.2.1-debug.apk`
-- 完整压缩包：Release 附件 `focus-isle-0.2.1-complete.zip`（含 APK、ToolPkg、源码、测试、本说明和截图）
+- GitHub Release：<https://github.com/EchoWanderr/focus-isle/releases/tag/v0.2.2>
+- APK：Release 附件 `focus-isle-0.2.2-debug.apk`
+- 完整压缩包：Release 附件 `focus-isle-0.2.2-complete.zip`（含 APK、ToolPkg、源码、测试、本说明和截图）
 - Operit 工具包：仓库内 `operit/focusisle-bridge.toolpkg`（Release 也附了一份）
 
 安装 APK：
 
 ```powershell
-adb install -r focus-isle-0.2.1-debug.apk
+adb install -r focus-isle-0.2.2-debug.apk
 ```
 
 没有 adb 时，把 APK 传到手机后通过文件管理器安装，并按系统提示允许“安装未知应用”。最低 Android 8.0（API 26），目标与编译版本为 Android 16（API 36）。这是 debug 签名构建，不用于应用商店发布；升级时保持同一签名即可覆盖安装，旧版本的计时与设置数据会保留。
@@ -99,7 +105,7 @@ adb install -r focus-isle-0.2.1-debug.apk
 - `trigger_workflow`：默认 `true`；只有每一步**自然结束**才按设置发送工作流广播；手动 `stop` / `stop_plan`、替换计时不会触发。跳过（`skip`）对计划不支持。
 - 已有任何计时（运行 / 暂停 / 待开始）时，`start_plan` 默认返回 `busy`；只有显式 `replace=true` 才替换。
 - 暂停 / 继续在计划步骤内同样有效：暂停保留剩余时长，继续从剩余时长接着走；`ready` 状态调用 `resume` 会开始整格。
-- `stop_plan`：结束整条活动计划（不触发广播）；空闲且保留着“已完成摘要”时清除摘要；空闲且没有计划时幂等成功；当前进行的是非计划计时时返回 `invalid_state`，不会影响它。UI 的“结束计划”按钮结束活动计划（与 `stop` 一样）；完成摘要下的“清除记录”与空闲时的 `stop_plan` 等价。
+- `stop_plan`：结束整条活动计划（不触发广播）；空闲且保留着“已完成摘要”时清除摘要；空闲且没有计划时幂等成功；当前进行的是非计划计时时返回 `invalid_state`，不会影响它。主界面与通知栏上的“结束计划”按钮结束活动计划（与 `stop` 一样）；锁屏大界面不提供任何结束操作；完成摘要下的“清除记录”与空闲时的 `stop_plan` 等价。
 - 全部步骤自然完成后状态回到空闲，但保留队列与完成摘要（最后一步的 `plan_finished=true` 会随广播发出）；摘要保留到点“清除记录”、调用 `stop_plan` 或开始下一个计时为止。
 - 单步自然结束的广播事件为 `plan_step_completed`，具体字段见“Operit 联动 A”。
 
@@ -318,6 +324,7 @@ node tools\test-toolpkg.mjs <刚生成的8位配对码>
 
 - 可由通知上的“锁屏展示”、设置页的“打开锁屏投放页”进入，也可由“亮屏时自动展示锁屏大界面”在计时运行且锁屏亮屏时自动尝试打开。Activity 使用 `showWhenLocked` + `turnScreenOn`（旧版本降级为窗口标志），不调用请求解锁设备的方法；不设置常亮**除非**用户开启“计时中保持屏幕常亮”且计时正在运行；不读取通知内容。
 - 支持倒计时、番茄钟与计划队列；计划会显示“计划 x/y · 进行中”、当前格名称、“此刻，只走好这一格”和“下一格：名称 · 时长”，待开始时主按钮为“开始下一步”。
+- 控制区只保留暂停 / 继续（番茄钟另有“跳过阶段”），**不提供“结束计划 / 结束”按钮**，也没有底部说明小字；结束计时请在主界面或通知栏操作。主按钮在暂停、继续、待开始间切换，布局随可用空间居中。
 - 可显示本地背景图；未设置或关闭时使用海洋蓝深色渐变。
 - 自动展示的优先级：① 允许“显示在其他应用上层”（`SYSTEM_ALERT_WINDOW`）时，随后台服务直接 `startActivity`；这是 Android 允许的后台启动豁免之一，模拟器实测有效。② 否则，若 Android 14+ 的“全屏通知”权限可用，则发送一条短暂的高优先级通知并附 `fullScreenIntent` 作为兜底。在本次 AOSP 模拟器上，全屏通知在锁屏亮屏场景只表现为可点按的提示，并不自动拉起页面，所以**要让页面自动出现，悬浮窗权限是最可靠的**；没有它时仍可从通知的“锁屏展示”进入。
 - 在本次 AOSP Android 16 模拟器上验证了：计时运行中按电源键熄屏再亮屏，系统锁屏显示时应用自动把该页拉到锁屏之上（`adb dumpsys`：`isKeyguardShowing=true`、`mKeyguardOccluded=true`、`topResumedActivity=…LockScreenActivity`），全程没有解锁；再次熄屏 / 亮屏后页面仍在。此前也验证了页面本身叠在系统锁屏之上时可暂停 / 继续同一条计时。
@@ -386,7 +393,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 .\gradlew.bat --console=plain testDebugUnitTest lintDebug assembleDebug
 ```
 
-也可以把 `sdk.dir` 写进本地的 `local.properties`（该文件已在 `.gitignore` 中，不会被提交）。APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`；当前 `versionName` 为 `0.2.1`、`versionCode` 为 3。
+也可以把 `sdk.dir` 写进本地的 `local.properties`（该文件已在 `.gitignore` 中，不会被提交）。APK 输出在 `app/build/outputs/apk/debug/app-debug.apk`；当前 `versionName` 为 `0.2.2`、`versionCode` 为 4。
 
 重新制作 ToolPkg 归档：`.toolpkg` 是 ZIP，根目录包含 `manifest.json`、`dist/main.js`、`dist/packages/focus_isle.js`；可以使用任意 ZIP 工具，但路径分隔符应是 `/`。
 
@@ -407,10 +414,10 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 
 ### 已自动验证
 
-- `testDebugUnitTest`：**38 / 38 通过**（新增 `TimerProgressTest`，校验通知 / 锁屏 / 主界面共用的 1000 级进度刻度与边界钳制）。此前新增的计划自动推进、停住等 `resume`、摘要清除、步骤校验与冲突、计划广播字段和触发开关等用例保持通过。
+- `testDebugUnitTest`：**38 / 38 通过**（含 0.2.1 新增的 `TimerProgressTest`，校验通知 / 锁屏 / 主界面共用的 1000 级进度刻度与边界钳制；以及计划自动推进、停住等 `resume`、摘要清除、步骤校验与冲突、计划广播字段和触发开关等用例）。0.2.2 的锁屏布局改动没有新增 JVM 用例，本次重新运行全套测试。
 - `lintDebug`：**0 errors, 26 warnings**（依赖可更新、固定竖屏、commit 写 SharedPreferences、ExifInterface 等非阻塞项）。
-- `assembleDebug`：成功生成 **0.2.1** 可安装 APK；`apksigner` 校验通过，签名与 0.1.0 / 0.2.0 相同（Android Debug，versionCode 3）。
-- ToolPkg 脚本测试宿主：**17 项检查**（离线 2 项 + 对真实运行的控制桥联调 15 项）。联调覆盖配对、状态、倒计时回归、冲突、暂停 / 继续、番茄钟替换、跳过 / 停止、`start_plan` 自动推进、`stop_plan`、`auto_advance=false` + `resume`、非计划计时的 `stop_plan` 保护、计划冲突与参数校验、不可达桥提示。
+- `assembleDebug`：成功生成 **0.2.2** 可安装 APK；`apksigner` 校验通过，签名与 0.2.1 相同（Android Debug，versionCode 4，versionName 0.2.2）。
+- ToolPkg：`manifest.json` 版本同步为 **0.2.2**，重新打包的 `.toolpkg` 结构为 `manifest.json`、`dist/main.js`、`dist/packages/focus_isle.js`，离线脚本校验 **2 / 2 通过**；工具脚本与 0.2.1 相同。0.2.1 的完整 **17 项检查**（离线 2 项 + 对真实运行的控制桥联调 15 项）当时已通过，本次未改工具逻辑，也未重复受影响的远端配对联调。
 
 ### 已在 Android 16 模拟器（Pixel 6 AOSP，API 36，WHPX）验证
 
@@ -429,10 +436,19 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:Path"
 - **0.2.1 锁屏自动展示**：90 秒倒计时运行中按电源键熄屏再亮屏（未解锁），3 秒后 `topResumedActivity` 为 `.LockScreenActivity`，`isKeyguardShowing=true`、`mKeyguardOccluded=true`；页面显示秒数、进度条和暂停 / 结束按钮。再次熄屏 / 亮屏后同一页面仍在。日志显示本次直接启动被系统以 `BAL_ALLOW_SAW_PERMISSION` 放行（悬浮窗权限已授予）。无悬浮窗权限时，测试中全屏通知兜底只显示为锁屏上可点按的通知，而不是自动拉起。
 - 0.2.1 的小米 / HyperOS 权限检测与 `miui.intent.action.APP_PERM_EDITOR` 跳转代码已编译通过；AOSP 模拟器不是小米设备，因此不显示小米权限行，真实 HyperOS 上的系统开关和锁屏行为未在本环境实测。
 
+#### 0.2.2 本轮验证（锁屏防误触与移除底部小字）
+
+- **覆盖安装**：从已安装的 0.2.1（versionCode 3）执行 `adb install -r` 覆盖为 0.2.2（versionCode 4）成功，既有计时设置、背景图片与控制桥设置保留（测试用的旧令牌返回 401，随后在应用内重新生成配对码并配对成功）；应用“关于”页面显示“版本 0.2.2”。
+- **锁屏控制与防误触**：计时岛控制桥启动 4 步计划（第 2 步“写作”运行）并进入锁屏大界面，UIAutomator 层级显示“计划 2/4 进行中 / 写作 / 此刻，只走好这一格 / 下一格：复盘 · 10:00 / 暂停”，**没有“结束计划”或“结束”文本，也没有底部提示小字**。点击主按钮后状态变为 `paused`、按钮变为“继续”；再点后恢复 `running`，仍是同一步计划。120 秒倒计时运行中点击原 v0.2.1“结束计划”按钮所在位置（屏幕坐标 540, 2110）后，控制桥状态仍为 `running`，剩余时间从 81,675 ms 正常递减到 79,945 ms，确认该位置没有残留可点击操作。
+- **番茄钟保留跳过**：启动番茄钟后锁屏页显示“暂停”和“跳过阶段”，没有结束按钮与小字；点击“跳过阶段”后状态按既有逻辑变为 `ready`、阶段 `short_break`。
+- **空闲状态**：结束计时后锁屏页显示“这一段结束了 / 回到计时岛，安排下一段倒计时、番茄钟或计划队列 / 打开计时岛”，底部说明小字同样不再显示。
+- **自动展示回归**：0.2.2 下运行 120 秒倒计时和计划时，按电源键熄屏再亮屏，均自动把 `.LockScreenActivity` 拉到系统锁屏之上；`dumpsys window` 显示 `isKeyguardShowing=true`、`mKeyguardOccluded=true`，`topResumedActivity` 为该 Activity。截图 `docs/screenshots/08-lockscreen-plan.png` 与 `15-lockscreen-auto.png` 已用 0.2.2 模拟器截图替换，可见画面底部只有“暂停”按钮、没有结束按钮和提示小字。
+
 ### 尚未验证 / 需要真机确认
 
 - **Redmi Turbo 3 / 国行 HyperOS 3** 上的实时更新是否会被系统提升、系统锁屏 / 桌面实际外观、自启动与省电策略下的到点精度、后台背景图读取与锁屏页行为。
-- 0.2.1 的“亮屏自动展示锁屏大界面”在 HyperOS 上还需要用户手动允许“锁屏显示”（AppOps 10020）和“后台弹出界面”（AppOps 10021）；不同 HyperOS 版本的 AppOps 编号和权限页入口可能不同，本次只按公开资料和网易云音乐同类入口实现；若 MIUI 私有检查仍拦截，应用会退回通知卡片上的“锁屏展示”手动入口。HyperOS 上真实自动拉起效果需要目标机验证。
+- “亮屏自动展示锁屏大界面”在 HyperOS 上还需要用户手动允许“锁屏显示”（AppOps 10020）和“后台弹出界面”（AppOps 10021）；不同 HyperOS 版本的 AppOps 编号和权限页入口可能不同，本次只按公开资料和网易云音乐同类入口实现；若 MIUI 私有检查仍拦截，应用会退回通知卡片上的“锁屏展示”手动入口。HyperOS 上真实自动拉起效果需要目标机验证。
+- 0.2.2 的锁屏防误触与去小字改动只在 AOSP Android 16 模拟器上运行和截图验证；HyperOS 真机上的实际字体缩放、屏幕比例与系统锁屏叠加效果仍需用户以安装后的 0.2.2 页面为准。
 - HyperOS 是否会覆盖歌词式锁屏页；不保证所有 ROM 都像 AOSP 模拟器一样允许该 Activity 位于锁屏之上。系统通知是兜底。
 - 实机上官方 Operit 的 WorkflowTaskerReceiver 冷启动、工作流执行及 ToolPkg 在 Operit 内的真实导入 / 调用。官方最新版 `v1.12.2` 的 APK 约 385.5 MB；本次环境直连 GitHub 下载超时，可访问的镜像实测吞吐不足以在会话内完成下载，所以没有把官方 Operit 装进模拟器。已改用真实回环接口 + 真实 ToolPkg 脚本（在模拟宿主中）完成联调，并验证了“测试事件”“未安装 Operit”日志与应用内的显式广播构建代码。`focusisle_start_plan` 的 Operit 参数转换（`array` / `boolean`）依据 Operit 官方 ToolPkg 文档声明，尚未在官方应用内实际调用。
 - 官方小米“超级岛”接入未实现；它需要企业开发者资质、上架、场景审核、白名单 / 正式签名。Android 16 QPR2 的实时更新授权与真实系统侧边胶囊外观也需目标机验证。

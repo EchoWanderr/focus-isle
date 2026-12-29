@@ -35,7 +35,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -160,19 +159,15 @@ class LockScreenActivity : ComponentActivity() {
                 LockScreenContent(
                     state = state,
                     nowElapsedMs = nowElapsed,
-                    keepScreenOn = keepScreenOn,
                     backgroundImage = backgroundImage,
                     onPrimary = {
-                        runCommand(
-                            when (state.status) {
-                                TimerStatus.RUNNING -> TimerCommand.Pause
-                                TimerStatus.PAUSED, TimerStatus.READY -> TimerCommand.Resume
-                                TimerStatus.IDLE -> TimerCommand.Stop
-                            },
-                        )
+                        when (state.status) {
+                            TimerStatus.RUNNING -> runCommand(TimerCommand.Pause)
+                            TimerStatus.PAUSED, TimerStatus.READY -> runCommand(TimerCommand.Resume)
+                            TimerStatus.IDLE -> Unit
+                        }
                     },
                     onSkip = { runCommand(TimerCommand.Skip) },
-                    onStop = { runCommand(TimerCommand.Stop) },
                     onClose = { finish() },
                     onOpenApp = {
                         startActivity(
@@ -226,11 +221,9 @@ class LockScreenActivity : ComponentActivity() {
 private fun LockScreenContent(
     state: TimerState,
     nowElapsedMs: Long,
-    keepScreenOn: Boolean,
     backgroundImage: ImageBitmap?,
     onPrimary: () -> Unit,
     onSkip: () -> Unit,
-    onStop: () -> Unit,
     onClose: () -> Unit,
     onOpenApp: () -> Unit,
 ) {
@@ -485,35 +478,18 @@ private fun LockScreenContent(
                     Spacer(Modifier.width(8.dp))
                     Text(primaryLabel, style = MaterialTheme.typography.titleMedium)
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (state.mode == TimerMode.POMODORO) {
-                        LockSecondaryAction(
-                            text = "跳过阶段",
-                            icon = Icons.Rounded.SkipNext,
-                            onClick = onSkip,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                // Ending the timer is intentionally unavailable on the lock-screen page. Keep
+                // only low-risk controls here (pause / resume, and pomodoro's skip) so that an
+                // accidental tap while the phone is in a pocket cannot discard the session.
+                if (state.mode == TimerMode.POMODORO) {
+                    Spacer(Modifier.height(10.dp))
                     LockSecondaryAction(
-                        text = if (state.mode == TimerMode.PLAN) "结束计划" else "结束",
-                        icon = Icons.Rounded.Stop,
-                        onClick = onStop,
-                        modifier = Modifier.weight(1f),
+                        text = "跳过阶段",
+                        icon = Icons.Rounded.SkipNext,
+                        onClick = onSkip,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "按电源键锁屏后仍可显示 · 不会自动解锁设备" +
-                        if (keepScreenOn) " · 计时中保持屏幕常亮" else "",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.68f),
-                )
             } else {
                 Column(
                     modifier = Modifier
@@ -563,14 +539,6 @@ private fun LockScreenContent(
                     Spacer(Modifier.width(8.dp))
                     Text("打开计时岛", style = MaterialTheme.typography.titleMedium)
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "锁屏投放只显示计时信息，不会解锁设备。",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant.copy(alpha = 0.68f),
-                )
             }
         }
     }
