@@ -85,6 +85,7 @@ import com.focusisle.timer.data.TimerState
 import com.focusisle.timer.data.TimerStatus
 import com.focusisle.timer.domain.TimeFormat
 import com.focusisle.timer.system.AppVisibility
+import com.focusisle.timer.system.LockScreenPrompt
 import com.focusisle.timer.ui.rememberBackgroundImage
 import com.focusisle.timer.ui.theme.FocusIsleTheme
 import kotlinx.coroutines.delay
@@ -100,10 +101,22 @@ class LockScreenActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
+            setTurnScreenOn(true)
         } else {
             @Suppress("DEPRECATION")
-            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+            )
         }
+        // Some MIUI/HyperOS builds only honour the legacy window flags. On stock Android these
+        // are equivalent to the API 27 calls above.
+        @Suppress("DEPRECATION")
+        window.addFlags(
+            WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON,
+        )
+        LockScreenPrompt.cancel(this)
         enableEdgeToEdge()
         enterImmersiveMode()
         val app = application as FocusIsleApp
@@ -178,6 +191,11 @@ class LockScreenActivity : ComponentActivity() {
         super.onResume()
         AppVisibility.resume(this)
         enterImmersiveMode()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        LockScreenPrompt.cancel(this)
     }
 
     override fun onPause() {

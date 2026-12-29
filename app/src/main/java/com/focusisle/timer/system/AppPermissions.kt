@@ -1,6 +1,7 @@
 package com.focusisle.timer.system
 
 import android.Manifest
+import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.AlarmManager
@@ -10,11 +11,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.focusisle.timer.data.AppSettings
+import java.util.Locale
 
 object AppPermissions {
     fun notificationsEnabled(context: Context): Boolean =
@@ -97,6 +100,73 @@ object AppPermissions {
             .setData(Uri.parse("package:${context.packageName}")))
             || openAppDetails(context)
 
+    /** Android 14+ checks the full-screen-intent special access; older releases allow it. */
+    fun fullScreenIntentAllowed(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+            (context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() ?: false)
+
+    fun openFullScreenIntentSettings(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return openAppDetails(context)
+        val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+            .setData(Uri.parse("package:${context.packageName}"))
+        return start(context, intent) || openNotificationSettings(context)
+    }
+
+    fun isXiaomiDevice(): Boolean {
+        val names = "${Build.MANUFACTURER.orEmpty()} ${Build.BRAND.orEmpty()}".lowercase(Locale.ROOT)
+        return listOf("xiaomi", "redmi", "poco", "blackshark").any { names.contains(it) }
+    }
+
+    /**
+     * MIUI/HyperOS keeps "Show on lock screen" and "Display pop-up windows while running in the
+     * background" as private app ops (10020/10021). Returns null on other devices or when the
+     * vendor API cannot be inspected, so callers can fall back to a settings link.
+     */
+    fun miuiShowWhenLockedAllowed(context: Context): Boolean? =
+        miuiAppOpAllowed(context, MIUI_OP_SHOW_WHEN_LOCKED)
+
+    fun miuiBackgroundStartAllowed(context: Context): Boolean? =
+        miuiAppOpAllowed(context, MIUI_OP_BACKGROUND_START_ACTIVITY)
+
+    private fun miuiAppOpAllowed(context: Context, op: Int): Boolean? {
+        if (!isXiaomiDevice()) return null
+        val appOps = context.getSystemService(AppOpsManager::class.java) ?: return null
+        val mode = runCatching {
+            val method = AppOpsManager::class.java.getMethod(
+                "checkOpNoThrow",
+                Integer.TYPE,
+                Integer.TYPE,
+                String::class.java,
+            )
+            method.invoke(appOps, op, Process.myUid(), context.packageName) as? Int
+        }.getOrNull() ?: return null
+        return when (mode) {
+            AppOpsManager.MODE_ALLOWED -> true
+            AppOpsManager.MODE_ERRORED -> null
+            else -> false
+        }
+    }
+
+    fun openMiuiPermissionEditor(context: Context): Boolean {
+        if (!isXiaomiDevice()) return openAppDetails(context)
+        val candidates = listOf(
+            Intent("miui.intent.action.APP_PERM_EDITOR").setClassName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.permissions.PermissionsEditorActivity",
+            ),
+            Intent("miui.intent.action.APP_PERM_EDITOR").setClassName(
+                "com.miui.securitycenter",
+                "com.miui.permcenter.permissions.AppPermissionsEditorActivity",
+            ),
+            Intent("miui.intent.action.APP_PERM_EDITOR").setPackage("com.miui.securitycenter"),
+        )
+        for (intent in candidates) {
+            intent.putExtra("extra_pkgname", context.packageName)
+            if (start(context, intent)) return true
+        }
+        return openAppDetails(context)
+    }
+
     fun openBatterySettings(context: Context): Boolean =
         start(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             || openAppDetails(context)
@@ -131,4 +201,7 @@ object AppPermissions {
         val safeIntent = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return runCatching { context.startActivity(safeIntent) }.isSuccess
     }
+
+    private const val MIUI_OP_SHOW_WHEN_LOCKED = 10020
+    private const val MIUI_OP_BACKGROUND_START_ACTIVITY = 10021
 }

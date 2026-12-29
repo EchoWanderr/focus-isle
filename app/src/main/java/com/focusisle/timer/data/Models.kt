@@ -125,6 +125,8 @@ data class AppSettings(
     val bridgePort: Int = DEFAULT_BRIDGE_PORT,
     val triggerOnPlan: Boolean = true,
     val keepScreenOn: Boolean = false,
+    /** Try to raise the big countdown page over the keyguard when the screen turns on. */
+    val autoShowLockScreen: Boolean = true,
     val backgroundImageEnabled: Boolean = false,
     val backgroundImageRevision: Long = 0L,
 ) {

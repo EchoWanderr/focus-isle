@@ -1,8 +1,11 @@
 package com.focusisle.timer.system
 
+import android.app.KeyguardManager
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -10,12 +13,15 @@ import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.focusisle.timer.FocusIsleApp
+import com.focusisle.timer.LockScreenActivity
 import com.focusisle.timer.core.CommandResult
 import com.focusisle.timer.core.TimerCommand
+import com.focusisle.timer.core.TimerProgress
 import com.focusisle.timer.data.AppSettings
 import com.focusisle.timer.data.CapsuleMode
 import com.focusisle.timer.data.TimerMode
 import com.focusisle.timer.data.TimerPhase
+import com.focusisle.timer.data.TimerState
 import com.focusisle.timer.data.TimerStatus
 import com.focusisle.timer.domain.TimeFormat
 import kotlinx.coroutines.CoroutineScope
@@ -39,12 +45,33 @@ class FocusService : Service() {
     private var foregroundStarted = false
     private var observing = false
     private var tickerJob: Job? = null
-    private var lastLiveBucket: Int? = null
+    private var lastProgressBucket: Int? = null
+    private var lastProgressPostAtMs: Long = 0L
+    private var screenReceiverRegistered = false
+    private val screenOnReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_SCREEN_ON) return
+            scope.launch {
+                // Give Keyguard a moment to report its state after the display wakes up.
+                delay(350)
+                maybeAutoShowLockScreen()
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         app = application as FocusIsleApp
         overlay = CapsuleOverlay(this)
+        if (!screenReceiverRegistered) {
+            ContextCompat.registerReceiver(
+                this,
+                screenOnReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_ON),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            screenReceiverRegistered = true
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -115,11 +142,13 @@ class FocusService : Service() {
                             exactAlarmsAvailable = app.container.alarmScheduler.canScheduleExact(),
                         )
                     }
-                    lastLiveBucket = if (state.status == TimerStatus.RUNNING) {
-                        minuteBucket(state.remainingAt(SystemClock.elapsedRealtime()))
+                    val now = SystemClock.elapsedRealtime()
+                    lastProgressBucket = if (state.status == TimerStatus.RUNNING) {
+                        TimerProgress.bucket(state.progressAt(now))
                     } else {
                         null
                     }
+                    lastProgressPostAtMs = now
                     syncOverlay(state, settings)
                     syncBridge(settings)
                 }
@@ -156,14 +185,14 @@ class FocusService : Service() {
                 val settings = app.container.controller.settings.value
                 if (state.status == TimerStatus.IDLE && !settings.bridgeEnabled) continue
                 if (state.status == TimerStatus.RUNNING) {
-                    val remaining = state.remainingAt(SystemClock.elapsedRealtime())
-                    val bucket = minuteBucket(remaining)
-                    if (settings.liveUpdatesEnabled &&
-                        Build.VERSION.SDK_INT >= 36 &&
-                        AppPermissions.liveUpdatesPermissionGranted(this@FocusService) &&
-                        bucket != lastLiveBucket
-                    ) {
-                        lastLiveBucket = bucket
+                    val now = SystemClock.elapsedRealtime()
+                    val bucket = TimerProgress.bucket(state.progressAt(now))
+                    // Keep the notification progress bar moving for every timer mode and for
+                    // systems where Android 16 live updates are not promoted. Bucket changes are
+                    // rate-limited to roughly once a second so long timers do not spam notify().
+                    if (bucket != lastProgressBucket && now - lastProgressPostAtMs >= PROGRESS_UPDATE_MIN_INTERVAL_MS) {
+                        lastProgressBucket = bucket
+                        lastProgressPostAtMs = now
                         app.container.notifications.postOngoing(
                             state = state,
                             settings = settings,
@@ -176,7 +205,46 @@ class FocusService : Service() {
         }
     }
 
-    private fun syncOverlay(state: com.focusisle.timer.data.TimerState, settings: com.focusisle.timer.data.AppSettings) {
+    private suspend fun maybeAutoShowLockScreen() {
+        val controller = app.container.controller
+        val state = controller.state.value
+        val settings = controller.settings.value
+        if (!settings.autoShowLockScreen || state.status != TimerStatus.RUNNING) return
+        if (AppVisibility.isVisible) return
+        val keyguard = getSystemService(KeyguardManager::class.java) ?: return
+        if (!keyguard.isKeyguardLocked) return
+        if (!AppPermissions.notificationsAllowed(this)) return
+        if (AppPermissions.isXiaomiDevice()) {
+            // HyperOS/MIUI silently ignores showWhenLocked and background activity starts unless
+            // these two vendor permissions are granted. Avoid posting a prompt the ROM suppresses.
+            val lockAllowed = AppPermissions.miuiShowWhenLockedAllowed(this)
+            val backgroundAllowed = AppPermissions.miuiBackgroundStartAllowed(this)
+            if (lockAllowed == false || backgroundAllowed == false) return
+        }
+        if (AppPermissions.overlayAllowed(this)) {
+            // SYSTEM_ALERT_WINDOW is one of Android's background-activity-start exemptions. Try
+            // it first because some Android builds demote full-screen intents to a heads-up.
+            val launched = runCatching {
+                startActivity(
+                    Intent(this, LockScreenActivity::class.java).addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                    ),
+                )
+            }.isSuccess
+            if (launched) {
+                delay(1000)
+                if (AppVisibility.isVisible) return
+            }
+        }
+        // Fall back to a high-priority notification with a full-screen intent. On Android 14+
+        // this only auto-launches when the full-screen notification access is allowed.
+        if (AppPermissions.fullScreenIntentAllowed(this)) {
+            LockScreenPrompt.post(this)
+        }
+    }
+
+    private fun syncOverlay(state: TimerState, settings: AppSettings) {
         if (state.status == TimerStatus.IDLE ||
             settings.capsuleMode == CapsuleMode.OFF ||
             !AppPermissions.overlayAllowed(this)
@@ -240,6 +308,10 @@ class FocusService : Service() {
     }
 
     override fun onDestroy() {
+        if (screenReceiverRegistered) {
+            runCatching { unregisterReceiver(screenOnReceiver) }
+            screenReceiverRegistered = false
+        }
         scope.cancel()
         app.container.bridge.stopServer()
         overlay.destroy()
@@ -260,9 +332,7 @@ class FocusService : Service() {
         private val MINT_COLOR = 0xFF6BD4FF.toInt()
         private val AMBER_COLOR = 0xFF67E0D0.toInt()
         private val MUTED_COLOR = 0xFF9EB8C8.toInt()
-
-        private fun minuteBucket(remainingMs: Long): Int =
-            ((remainingMs.coerceAtLeast(0L) + 59_999L) / 60_000L).toInt()
+        private const val PROGRESS_UPDATE_MIN_INTERVAL_MS = 900L
 
         fun start(context: Context) {
             val intent = Intent(context, FocusService::class.java).setAction(ACTION_SYNC)

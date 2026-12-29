@@ -18,6 +18,7 @@ import com.focusisle.timer.data.TimerPhase
 import com.focusisle.timer.data.TimerState
 import com.focusisle.timer.data.TimerStatus
 import com.focusisle.timer.domain.TimeFormat
+import com.focusisle.timer.core.TimerProgress
 
 private data class PlanPosition(val current: Int, val total: Int, val nextLabel: String?)
 
@@ -78,8 +79,8 @@ class NotificationFactory(private val context: Context) {
             )
         } else {
             builder.setProgress(
-                1000,
-                (state.progressAt(nowElapsedMs) * 1000f).toInt().coerceIn(0, 1000),
+                TimerProgress.MAX,
+                TimerProgress.bucket(state.progressAt(nowElapsedMs)),
                 false,
             )
         }
@@ -252,11 +253,12 @@ class NotificationFactory(private val context: Context) {
         shortText: String,
     ) {
         val progressStyle = NotificationCompat.ProgressStyle()
-            .setProgress((progress.coerceIn(0f, 1f) * 100f).toInt())
+            .setProgress(TimerProgress.bucket(progress))
             .setProgressSegments(
-                listOf(NotificationCompat.ProgressStyle.Segment(100).setColor(accentColor)),
+                listOf(NotificationCompat.ProgressStyle.Segment(TimerProgress.MAX).setColor(accentColor)),
             )
-            .setStyledByProgress(false)
+            // true keeps the not-yet-elapsed part visually distinct from the filled part.
+            .setStyledByProgress(true)
         builder
             .setStyle(progressStyle)
             .setShortCriticalText(shortText)

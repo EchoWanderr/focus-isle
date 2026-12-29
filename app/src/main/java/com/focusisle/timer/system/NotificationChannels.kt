@@ -11,6 +11,7 @@ import com.focusisle.timer.data.AppSettings
 object NotificationChannels {
     const val ONGOING = "focus_isle_ongoing_v2"
     const val BRIDGE = "focus_isle_bridge"
+    const val LOCK_SCREEN_PROMPT = "focus_isle_lock_screen_prompt_v1"
     const val COMPLETION_BOTH = "focus_isle_completion_both"
     const val COMPLETION_SOUND = "focus_isle_completion_sound"
     const val COMPLETION_VIBRATE = "focus_isle_completion_vibrate"
@@ -47,6 +48,17 @@ object NotificationChannels {
             enableVibration(false)
             lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET
         }
+        val lockScreenPrompt = NotificationChannel(
+            LOCK_SCREEN_PROMPT,
+            "锁屏大界面自动展示",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = "计时运行且锁屏亮屏时，用于打开大字号倒计时页的短暂全屏通知；本身不发声、不振动。"
+            setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
@@ -66,6 +78,7 @@ object NotificationChannels {
         val channels = listOf(
             ongoing,
             bridge,
+            lockScreenPrompt,
             completion(
                 COMPLETION_BOTH,
                 "完成提醒 · 声音和振动",

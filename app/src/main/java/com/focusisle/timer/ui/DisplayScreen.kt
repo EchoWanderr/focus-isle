@@ -75,6 +75,10 @@ fun DisplayScreen(
     val exactAlarmsAllowed = remember(refresh) { AppPermissions.exactAlarmsAllowed(context) }
     val overlayAllowed = remember(refresh) { AppPermissions.overlayAllowed(context) }
     val batteryUnrestricted = remember(refresh) { AppPermissions.ignoringBatteryOptimizations(context) }
+    val fullScreenIntentAllowed = remember(refresh) { AppPermissions.fullScreenIntentAllowed(context) }
+    val xiaomiDevice = remember { AppPermissions.isXiaomiDevice() }
+    val miuiLockAllowed = remember(refresh) { AppPermissions.miuiShowWhenLockedAllowed(context) }
+    val miuiBackgroundAllowed = remember(refresh) { AppPermissions.miuiBackgroundStartAllowed(context) }
     val liveApi = Build.VERSION.SDK_INT >= 36
     val promotionPermissionDefined = liveApi && remember(refresh) { AppPermissions.promotionPermissionDefined(context) }
     val livePermission = liveApi && remember(refresh) { AppPermissions.liveUpdatesPermissionGranted(context) }
@@ -91,6 +95,16 @@ fun DisplayScreen(
         scope.launch {
             val result = controller.updateSettings(transform)
             if (!result.ok) onMessage(result.message)
+        }
+    }
+    fun miuiStatus(allowed: Boolean?): String = when (allowed) {
+        true -> "已允许"
+        false -> "未允许"
+        null -> "需确认"
+    }
+    val openMiuiSettings: () -> Unit = {
+        if (!AppPermissions.openMiuiPermissionEditor(context)) {
+            onMessage("无法打开小米权限页，请到 系统设置 → 应用 → 计时岛 → 其他权限 手动开启")
         }
     }
 
@@ -127,6 +141,12 @@ fun DisplayScreen(
                 InfoRow("当前计时通知", liveStateText)
                 Text(
                     "国行 HyperOS 的“超级岛”通常还涉及厂商审批或自有模板；本应用不调用私有接口，只用公开 API 尽力请求。系统没有提升时，锁屏仍有常驻计时通知，并可启用下面的顶部胶囊兜底。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "进行中通知的进度条会按已计时比例从空到满动态更新；暂停时停在当前进度。",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -191,7 +211,20 @@ fun DisplayScreen(
         SettingCard(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Text(
-                    "把剩余时间做成大字号锁屏页面，像音乐锁屏一样展示当前阶段和下一句提示。它只是同一个计时的另一种显示，不会自动解锁或绕过系统锁屏，也不会阻止屏幕自动熄灭。",
+                    "把剩余时间做成大字号锁屏页面，像音乐锁屏一样展示当前阶段和下一句提示。它只是同一个计时的另一种显示，不会自动解锁设备，也不会读取通知内容；是否保持屏幕点亮由“计时中保持屏幕常亮”设置决定。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                ToggleRow(
+                    title = "亮屏时自动展示锁屏大界面",
+                    subtitle = "计时运行且锁屏亮屏时自动尝试打开大字号页面；有“显示在其他应用上层”权限时直接启动更可靠，否则尝试全屏通知；小米 / HyperOS 还需“锁屏显示”和“后台弹出界面”。",
+                    checked = settings.autoShowLockScreen,
+                    onCheckedChange = { checked -> updateSettings { it.copy(autoShowLockScreen = checked) } },
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Android 14+ 的全屏通知权限与系统锁屏安全策略由设备决定；如果厂商锁屏仍拦截，通知上的“锁屏展示”按钮和系统通知仍是兜底。",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -203,7 +236,7 @@ fun DisplayScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "系统锁屏还会显示常驻计时通知。如果厂商锁屏覆盖了本页面，请以系统通知为准；这是设备相关行为。",
+                    "小米 / HyperOS：若点“锁屏展示”后仍停在系统锁屏，请到 系统设置 → 应用 → 计时岛 → 其他权限 中允许“锁屏显示”和“后台弹出界面”。系统锁屏还会显示常驻计时通知。",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -248,6 +281,41 @@ fun DisplayScreen(
                     actionLabel = "查看",
                     onAction = { AppPermissions.openBatterySettings(context) },
                 )
+                InfoDivider()
+                PermissionRow(
+                    title = "全屏通知（锁屏自动展示）",
+                    subtitle = "Android 14+ 需要单独允许；用于亮屏时自动在锁屏上打开大字号计时页。",
+                    status = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        "系统默认允许"
+                    } else if (fullScreenIntentAllowed) {
+                        "已允许"
+                    } else {
+                        "未允许"
+                    },
+                    ok = fullScreenIntentAllowed,
+                    actionLabel = if (fullScreenIntentAllowed) "系统设置" else "去允许",
+                    onAction = { AppPermissions.openFullScreenIntentSettings(context) },
+                )
+                if (xiaomiDevice) {
+                    InfoDivider()
+                    PermissionRow(
+                        title = "锁屏显示（小米 / HyperOS）",
+                        subtitle = "小米系系统单独控制；未开启时“锁屏展示”可能被系统锁屏盖住或要求先解锁。",
+                        status = miuiStatus(miuiLockAllowed),
+                        ok = miuiLockAllowed == true,
+                        actionLabel = "去设置",
+                        onAction = openMiuiSettings,
+                    )
+                    InfoDivider()
+                    PermissionRow(
+                        title = "后台弹出界面（小米 / HyperOS）",
+                        subtitle = "自动在锁屏上弹出大界面还需要允许“后台弹出界面”。",
+                        status = miuiStatus(miuiBackgroundAllowed),
+                        ok = miuiBackgroundAllowed == true,
+                        actionLabel = "去设置",
+                        onAction = openMiuiSettings,
+                    )
+                }
             }
         }
 
